@@ -4,7 +4,6 @@
 
 import './vendor/ui-sdk/web/slider.js';
 import './vendor/ui-sdk/web/button.js';
-import { stageRoot } from './stage.js';
 
 const KEY = 'glass.edges';
 const MAX = 120;
@@ -85,7 +84,7 @@ export function createEdges() {
       if (type === 'keydown' && e.key === 'Escape') close();
     });
   }
-  stageRoot().append(frame, panel);
+  document.body.append(frame, panel);
 
   function open() {
     show();

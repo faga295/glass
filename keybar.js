@@ -9,7 +9,6 @@
 
 import './vendor/ui-sdk/web/toolbar.js';
 import './vendor/ui-sdk/web/button.js';
-import { isStageRotated, stageRoot } from './stage.js';
 
 const AUTO_KEY = 'glass.autoKeyboard';
 const REPEAT_DELAY_MS = 400;
@@ -29,23 +28,12 @@ export function createKeyBar({ keySink, screens, sendCombo, K, storage, watch, o
   let hostTells = true; // the computer can say when a text field has the focus (not Linux)
   let opened = false; // this brought the keyboard up (so it puts it away too)
   let baseline = vv?.height ?? innerHeight; // the visible height with no keyboard
-  let pageWidth = innerWidth;
   let pageHeight = innerHeight; // and the page's own
 
   const focused = () => document.activeElement === keySink;
   const armed = () => auto && canInput && hostTells;
   const quiet = () => keySink.inputMode === 'none'; // focused for later, no keyboard
-  const keyboardShrunkPage = () => focused() && !quiet() && innerWidth === pageWidth && innerHeight < pageHeight - KEYBOARD_MIN_PX;
-  const keyboardUp = () => focused() && !quiet() && ((!!vv && vv.height < baseline - KEYBOARD_MIN_PX) || keyboardShrunkPage());
-  function syncPageSize() {
-    if (innerWidth !== pageWidth) {
-      pageWidth = innerWidth;
-      pageHeight = innerHeight;
-      if (vv) baseline = vv.height;
-      return;
-    }
-    if (!keyboardUp() || innerHeight > pageHeight) pageHeight = innerHeight;
-  }
+  const keyboardUp = () => focused() && !quiet() && !!vv && vv.height < baseline - KEYBOARD_MIN_PX;
 
   // Its buttons act on pointerdown and never take focus, so the keyboard stays up.
   const bar = document.createElement('ui-toolbar');
@@ -124,24 +112,22 @@ export function createKeyBar({ keySink, screens, sendCombo, K, storage, watch, o
     keySink.focus({ preventScroll: true });
     opened = true;
   });
-  document.body.append(bar);
-  stageRoot().append(chipWrap);
+  document.body.append(bar, chipWrap);
 
   let frame = 0;
   function place() {
     frame = 0;
     if (vv && (!focused() || quiet())) baseline = vv.height;
-    syncPageSize();
     const up = keyboardUp();
-    const rotated = isStageRotated();
     // Some browsers shrink the page for the keyboard: the picture keeps its size, and slides.
-    screens.style.height = !rotated && up && innerHeight < pageHeight ? `${pageHeight}px` : '';
+    if (!up) pageHeight = innerHeight;
+    screens.style.height = up && innerHeight < pageHeight ? `${pageHeight}px` : '';
     bar.classList.toggle('hidden', !up);
     if (up) {
       hideChip();
       // Above the keyboard: the layout viewport's bottom is behind it.
-      bar.style.bottom = `${vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0}px`;
-      onKeyboard(rotated || !vv ? undefined : { top: vv.offsetTop, bottom: vv.offsetTop + vv.height - bar.offsetHeight - BAR_GAP_PX });
+      bar.style.bottom = `${Math.max(0, innerHeight - vv.height - vv.offsetTop)}px`;
+      onKeyboard({ top: vv.offsetTop, bottom: vv.offsetTop + vv.height - bar.offsetHeight - BAR_GAP_PX });
     } else {
       onKeyboard(undefined);
     }
@@ -214,17 +200,6 @@ export function createKeyBar({ keySink, screens, sendCombo, K, storage, watch, o
         if (opened && focused()) keySink.inputMode = 'none';
         opened = false;
       }
-    },
-    pageHeight() {
-      syncPageSize();
-      return pageHeight;
-    },
-    refresh() {
-      if (frame) {
-        cancelAnimationFrame(frame);
-        frame = 0;
-      }
-      place();
     },
   };
 }

@@ -8,7 +8,6 @@
 
 import './vendor/ui-sdk/web/toolbar.js';
 import './vendor/ui-sdk/web/toggle.js';
-import { isStageRotated, stageRoot, toStagePoint, toStageRect } from './stage.js';
 
 export const COLORS = ['#ff453a', '#ffd60a', '#32d74b', '#0a84ff', '#ffffff'];
 const LINE_WIDTH = 4;
@@ -65,7 +64,7 @@ export function createAnnotator({ screens, send }) {
     }),
     action('Done', () => setEnabled(false)),
   );
-  stageRoot().append(palette);
+  document.body.append(palette);
 
   let enabled = false;
   let session = 0;
@@ -85,7 +84,7 @@ export function createAnnotator({ screens, send }) {
   };
   new ResizeObserver(invalidate).observe(screens);
 
-  /** Shows the overlay, at the stage's size. */
+  /** Shows the overlay, at the window's size. */
   function wake() {
     if (!overlay.hidden) return;
     overlay.hidden = false;
@@ -101,8 +100,8 @@ export function createAnnotator({ screens, send }) {
 
   function sizeOverlay() {
     dpr = devicePixelRatio || 1;
-    const w = Math.round((screens.clientWidth || innerWidth) * dpr);
-    const h = Math.round((screens.clientHeight || innerHeight) * dpr);
+    const w = Math.round(innerWidth * dpr);
+    const h = Math.round(innerHeight * dpr);
     if (overlay.width !== w || overlay.height !== h) {
       overlay.width = w;
       overlay.height = h;
@@ -114,7 +113,7 @@ export function createAnnotator({ screens, send }) {
     if (rects) return rects;
     rects = new Map();
     for (const el of screens.querySelectorAll('[data-stream]')) {
-      const r = toStageRect(el.getBoundingClientRect(), isStageRotated(), globalThis.innerWidth ?? 0);
+      const r = el.getBoundingClientRect();
       const vw = el.videoWidth || el.width;
       const vh = el.videoHeight || el.height;
       if (!vw || !vh || !r.width || !r.height) continue;
@@ -200,9 +199,8 @@ export function createAnnotator({ screens, send }) {
 
   function point(e) {
     const r = current.rect;
-    const p = toStagePoint(e.clientX, e.clientY, isStageRotated(), globalThis.innerWidth ?? 0);
     const round = (v) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000;
-    return [round((p.x - r.left) / r.width), round((p.y - r.top) / r.height)];
+    return [round((e.clientX - r.left) / r.width), round((e.clientY - r.top) / r.height)];
   }
 
   overlay.addEventListener('pointerdown', (e) => {
@@ -211,8 +209,7 @@ export function createAnnotator({ screens, send }) {
     // One stroke at a time: another finger (a resting palm) doesn't join in or end it.
     if (current) return;
     rects = undefined;
-    const at = toStagePoint(e.clientX, e.clientY, isStageRotated(), globalThis.innerWidth ?? 0);
-    const hit = [...streamRects()].find(([, r]) => at.x >= r.left && at.x <= r.left + r.width && at.y >= r.top && at.y <= r.top + r.height);
+    const hit = [...streamRects()].find(([, r]) => e.clientX >= r.left && e.clientX <= r.left + r.width && e.clientY >= r.top && e.clientY <= r.top + r.height);
     if (!hit) return;
     overlay.setPointerCapture(e.pointerId);
     current = { pointerId: e.pointerId, id: `${session}-${nextId++}`, stream: hit[0], rect: hit[1], pending: [] };

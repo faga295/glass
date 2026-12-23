@@ -3,8 +3,6 @@
 // there's room; otherwise it stays tucked behind a small tab (and opens over the picture).
 // Hiding it is remembered.
 
-import { isStageRotated, toStageRect } from './stage.js';
-
 const $ = (id) => document.getElementById(id);
 
 const HIDDEN_KEY = 'glass.thumbsHidden';
@@ -101,15 +99,13 @@ export function createThumbs({ control, onSelect, names, screens, pictures }) {
   /** Is there an empty band below the picture tall enough for the strip? */
   function measure() {
     let gap = Infinity;
-    const rotated = isStageRotated();
-    const stageHeight = rotated ? innerWidth : innerHeight;
     // Each shown stream: its element and the picture size it carries.
     for (const { el, w, h } of pictures()) {
-      const r = toStageRect(el.getBoundingClientRect(), rotated, innerWidth);
+      const r = el.getBoundingClientRect();
       if (!r.width || !r.height || !w || !h) continue;
       // object-fit: contain centres the picture in its box.
       const shown = Math.min(r.height, (r.width * h) / w);
-      gap = Math.min(gap, (r.height - shown) / 2 + (stageHeight - (r.top + r.height)));
+      gap = Math.min(gap, (r.height - shown) / 2 + (innerHeight - r.bottom));
     }
     const next = gap !== Infinity && gap >= ROOM_PX;
     if (next !== room) {

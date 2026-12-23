@@ -5,7 +5,6 @@ import { MAC_KEYCODES, NAV_KEYS, charToKey, physicalCode, KVK_SHIFT } from './ke
 import { log } from './log.js';
 import { pastedFiles } from './clip-image.js';
 import { pointsPerPx, scrollBatcher, wheelPixels } from './scroll.js';
-import { isStageRotated, toStagePoint, toStageRect } from './stage.js';
 
 const LONG_PRESS_MS = 500;
 const TAP_SLOP_PX = 10;
@@ -104,14 +103,12 @@ export function attachInput({
   const streamOf = (canvas) => Number(canvas.dataset.stream);
   // A display is a canvas (WebTransport) or a <video> (remote, over WebRTC).
   const canvasOf = (e) => e.target?.closest?.('#screens > [data-stream]') ?? undefined;
-  const stageWidth = () => globalThis.innerWidth ?? 0;
-  const stagePt = (x, y) => toStagePoint(x, y, isStageRotated(), stageWidth());
 
   function contentRect(canvas) {
     let rect = rects.get(canvas);
     const size = videoSizes[streamOf(canvas)];
     if (rect || !size) return rect;
-    const r = toStageRect(canvas.getBoundingClientRect(), isStageRotated(), stageWidth());
+    const r = canvas.getBoundingClientRect();
     const scale = Math.min(r.width / size.width, r.height / size.height);
     const w = size.width * scale;
     const h = size.height * scale;
@@ -144,10 +141,6 @@ export function attachInput({
     if (!rect) return;
     send(Input.MOVE, { button: streamOf(canvas), a: (x - rect.left) / rect.width, b: (y - rect.top) / rect.height });
   }
-  const sendClientMove = (x, y, canvas) => {
-    const p = stagePt(x, y);
-    sendMove(p.x, p.y, canvas);
-  };
 
   function focusKeys() {
     // Focused with the keyboard held off (keybar.js): refocus with it on. Blur first: the
@@ -232,11 +225,11 @@ export function attachInput({
       const samples = e.getCoalescedEvents?.() ?? [];
       for (const c of samples.length ? samples : [e]) {
         sendPen(c);
-        sendClientMove(c.clientX, c.clientY, canvas);
+        sendMove(c.clientX, c.clientY, canvas);
       }
       return;
     }
-    if (e.pointerType !== 'touch') sendClientMove(e.clientX, e.clientY, canvasOf(e));
+    if (e.pointerType !== 'touch') sendMove(e.clientX, e.clientY, canvasOf(e));
   }, { passive: true });
   // The pen lifted away from the screen.
   screens.addEventListener('pointerleave', (e) => {
@@ -253,7 +246,7 @@ export function attachInput({
     if (!locked) try { canvas.setPointerCapture(e.pointerId); } catch {}
     penGone(e);
     if (e.pointerType === 'pen') sendPen(e);
-    sendClientMove(e.clientX, e.clientY, canvas);
+    sendMove(e.clientX, e.clientY, canvas);
     buttons.add(e.button);
     send(Input.DOWN, { button: e.button });
   });
@@ -262,7 +255,7 @@ export function attachInput({
     if (canvasOf(e)) copyFromHost(true);
     if (e.pointerType === 'touch') return trackpad ? tpUp(e) : touchUp(e);
     if (e.pointerType === 'pen') sendPen(e);
-    sendClientMove(e.clientX, e.clientY, canvasOf(e));
+    sendMove(e.clientX, e.clientY, canvasOf(e));
     releaseButtons();
   });
   screens.addEventListener('pointercancel', (e) => {
@@ -283,7 +276,7 @@ export function attachInput({
   screens.addEventListener('wheel', (e) => {
     const canvas = canvasOf(e);
     // Point at the screen being scrolled first, so the scroll lands on that display.
-    sendClientMove(e.clientX, e.clientY, canvas);
+    sendMove(e.clientX, e.clientY, canvas);
     const { dx, dy } = wheelPixels(e);
     scrollBy(dx, dy, canvas);
     e.preventDefault();
@@ -310,12 +303,11 @@ export function attachInput({
     // Capture can throw (e.g. a pointer the browser already considers gone); tracking the
     // gesture matters more than capture.
     try { canvas.setPointerCapture(e.pointerId); } catch {}
-    const p = stagePt(e.clientX, e.clientY);
-    touches.set(e.pointerId, { x: p.x, y: p.y });
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 1) {
-      tapped = fromClient(p);
-      sendMove(p.x, p.y, canvas);
-      gesture = { canvas, startX: p.x, startY: p.y, pressed: false, scrolling: false, done: false };
+      tapped = fromClient({ x: e.clientX, y: e.clientY });
+      sendMove(e.clientX, e.clientY, canvas);
+      gesture = { canvas, startX: e.clientX, startY: e.clientY, pressed: false, scrolling: false, done: false };
       gesture.pressTimer = setTimeout(() => {
         if (!gesture.scrolling && !gesture.done && touches.size === 1) {
           gesture.pressed = true;
@@ -462,8 +454,7 @@ export function attachInput({
   screens.addEventListener('pointermove', (e) => {
     if (trackpad && e.pointerType === 'touch') return tpMove(e);
     if (e.pointerType !== 'touch' || !touches.has(e.pointerId) || !gesture) return;
-    const p = stagePt(e.clientX, e.clientY);
-    touches.set(e.pointerId, { x: p.x, y: p.y });
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (gesture.scrolling) {
       const c = centroid();
       const start = gesture.start;
@@ -483,7 +474,7 @@ export function attachInput({
       return;
     }
     if (gesture.done) return;
-    const moved = Math.hypot(p.x - gesture.startX, p.y - gesture.startY) > TAP_SLOP_PX;
+    const moved = Math.hypot(e.clientX - gesture.startX, e.clientY - gesture.startY) > TAP_SLOP_PX;
     if (moved && !gesture.pressed) {
       // Started dragging before the press delay elapsed: press now.
       clearTimers();
@@ -492,7 +483,7 @@ export function attachInput({
     } else if (moved) {
       clearTimeout(gesture.longTimer);
     }
-    sendMove(p.x, p.y, gesture.canvas);
+    sendMove(e.clientX, e.clientY, gesture.canvas);
   }, { passive: true });
 
   function touchUp(e, cancelled = false) {
@@ -628,14 +619,13 @@ export function attachInput({
 
   function tpDown(e, canvas) {
     try { canvas.setPointerCapture(e.pointerId); } catch {}
-    const p = stagePt(e.clientX, e.clientY);
-    touches.set(e.pointerId, { x: p.x, y: p.y });
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const now = performance.now();
     if (touches.size === 1) {
       placeCursor();
       drawCursor();
-      const again = lastTap && now - lastTap.t < DOUBLE_TAP_MS && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < DOUBLE_TAP_SLOP_PX;
-      tp = { startX: p.x, startY: p.y, lastX: p.x, lastY: p.y, lastT: now, startT: now, moved: false, dragging: false, multi: false, again };
+      const again = lastTap && now - lastTap.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_TAP_SLOP_PX;
+      tp = { startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY, lastT: now, startT: now, moved: false, dragging: false, multi: false, again };
       // Hold still: press and hold, to drag.
       tp.longTimer = setTimeout(() => { if (tp && !tp.moved && !tp.multi) tpStartDrag(); }, LONG_PRESS_MS);
       return;
@@ -648,8 +638,7 @@ export function attachInput({
 
   function tpMove(e) {
     if (!tp || !touches.has(e.pointerId)) return;
-    const p = stagePt(e.clientX, e.clientY);
-    touches.set(e.pointerId, { x: p.x, y: p.y });
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (tp.two && touches.size >= 2) {
       const c = centroid();
       const two = tp.two;
@@ -668,20 +657,20 @@ export function attachInput({
     }
     if (tp.multi) return; // a finger left over from a two-finger gesture
     const now = performance.now();
-    if (!tp.moved && Math.hypot(p.x - tp.startX, p.y - tp.startY) > TAP_SLOP_PX) {
+    if (!tp.moved && Math.hypot(e.clientX - tp.startX, e.clientY - tp.startY) > TAP_SLOP_PX) {
       tp.moved = true;
       clearTimeout(tp.longTimer);
       if (tp.again) tpStartDrag(); // double-tap, hold and move: drag
     }
     if (!tp.moved) return;
     // Acceleration: slow and precise when the finger is slow, quick when it flicks.
-    const dx = p.x - tp.lastX;
-    const dy = p.y - tp.lastY;
+    const dx = e.clientX - tp.lastX;
+    const dy = e.clientY - tp.lastY;
     const dt = Math.max(1, now - tp.lastT);
     const speed = Math.hypot(dx, dy) / dt; // px per ms
     const gain = TRACKPAD_GAIN * (1 + Math.min(TRACKPAD_ACCEL_MAX, speed * TRACKPAD_ACCEL));
-    tp.lastX = p.x;
-    tp.lastY = p.y;
+    tp.lastX = e.clientX;
+    tp.lastY = e.clientY;
     tp.lastT = now;
     moveCursorBy(dx * gain, dy * gain);
   }
@@ -697,8 +686,7 @@ export function attachInput({
       cursorEl.classList.remove('down');
     } else if (!cancelled && !tp.multi && !tp.moved && now - tp.startT < TAP_MAX_MS) {
       tpClick(0);
-      const p = stagePt(e.clientX, e.clientY);
-      lastTap = { t: now, x: p.x, y: p.y };
+      lastTap = { t: now, x: e.clientX, y: e.clientY };
     } else if (!cancelled && tp.multi && !tp.two?.mode && now - tp.startT < TAP_MAX_MS * 1.5) {
       tpClick(2); // two-finger tap
     }

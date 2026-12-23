@@ -28,7 +28,6 @@ import { createFiles } from './files.js';
 import { createCursor } from './cursor.js';
 import { createKeyBar } from './keybar.js';
 import { createViewerKeys } from './viewer-keys.js';
-import { stageRoot } from './stage.js';
 
 // Shortcuts iPadOS keeps for itself (no web page or app can capture them), sent as one tap.
 const CMD = K.MetaLeft;
@@ -793,9 +792,9 @@ let pressureScale = 1;
 
 // Launched from the home screen there's no browser UI to leave, so fullscreen is moot.
 const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
-// Unless it's how keyboard capture is turned on (Chromium): then it stays, as Capture keyboard.
-// Phones still use it for the landscape stage, so keep it there.
-if (standalone && !mobile && !(navigator.keyboard?.lock && document.documentElement.requestFullscreen)) {
+// Unless it's how keyboard capture or mobile landscape lock is turned on: then it stays.
+const canLockLandscape = Boolean(mobile && document.documentElement.requestFullscreen && screen.orientation?.lock);
+if (standalone && !(navigator.keyboard?.lock && document.documentElement.requestFullscreen) && !canLockLandscape) {
   document.getElementById('btn-fullscreen').classList.add('hidden');
 }
 log('info', 'display mode', { standalone: !!standalone });
@@ -1763,11 +1762,9 @@ const EXTEND_WAIT_MS = 10_000;
 function viewArea() {
   const cs = getComputedStyle(screens);
   const px = (v) => parseFloat(v) || 0;
-  const w = screens.clientWidth || innerWidth;
-  const h = screens.clientHeight || innerHeight;
   return [
-    w - px(cs.paddingLeft) - px(cs.paddingRight),
-    h - px(cs.paddingTop) - px(cs.paddingBottom),
+    innerWidth - px(cs.paddingLeft) - px(cs.paddingRight),
+    innerHeight - px(cs.paddingTop) - px(cs.paddingBottom),
   ];
 }
 function setExtended(on) {
@@ -1816,21 +1813,19 @@ function sendFit() {
 // Turning the device while fitted: the same share of the screen, the other way round (the
 // host resizes the display it made, so windows stay on it).
 let turnTimer;
-function scheduleFitTurn() {
+addEventListener('resize', () => {
   clearTimeout(turnTimer);
   turnTimer = setTimeout(() => {
     if (!resolutionMode.startsWith('fit:') || guest) return;
     const [w, h] = resolutionMode.slice(4).split('x').map(Number);
-    const [vw, vh] = viewArea();
-    if (!w || !h || (w > h) === (vw > vh)) return;
+    if (!w || !h || (w > h) === (innerWidth > innerHeight)) return;
     const sizes = fitSizes();
     const near = (s) => Math.abs(s[0] * s[1] - w * h);
     const [nw, nh] = sizes.length ? sizes.reduce((a, b) => (near(b) < near(a) ? b : a)) : [h, w];
     log('info', 'fit: turned', { from: [w, h], to: [nw, nh] });
     setResolution(`fit:${nw}x${nh}`);
   }, 400);
-}
-addEventListener('resize', scheduleFitTurn);
+});
 
 /**
  * Desktop sizes in this device's shape (its viewing area, in device pixels, at full, ¾ and
@@ -1920,7 +1915,7 @@ function showAppNotice(text) {
       appNotice.querySelector('p').textContent = `Opening ${appInfo?.name ?? 'the app'}…`;
       sendAppSize(true);
     });
-    stageRoot().append(appNotice);
+    document.body.append(appNotice);
   }
   appNotice.querySelector('p').textContent = text;
   appNotice.querySelector('button').textContent = `Open ${appInfo?.name ?? 'the app'}`;
@@ -1928,12 +1923,11 @@ function showAppNotice(text) {
 
 // Turned or resized: the app's display follows (once it's settled).
 let appResizeTimer;
-function scheduleAppResize() {
+addEventListener('resize', () => {
   if (!appInfo) return;
   clearTimeout(appResizeTimer);
   appResizeTimer = setTimeout(() => sendAppSize(), 400);
-}
-addEventListener('resize', scheduleAppResize);
+});
 
 /** Shows display `id` (or 'all'), and remembers it for this machine. */
 function selectDisplay(id) {
@@ -2269,12 +2263,19 @@ const canLock = Boolean(navigator.keyboard?.lock && document.documentElement.req
 let captureWanted = canLock && storage((s) => s.getItem(CAPTURE_KEY)) === '1';
 let leavingOnPurpose = false;
 const fullscreenButton = document.getElementById('btn-fullscreen');
-let mobileFullscreenWanted = false;
-let mobileFullscreenGen = 0;
-let enteringMobileFullscreenGen = 0;
-let pendingFullscreenRequests = 0;
-let nativeFullscreenEntered = false;
+let fullscreenGen = 0;
+let pendingFullscreen = false;
 let orientationLocked = false;
+
+function unlockOrientation() {
+  if (!orientationLocked) return;
+  orientationLocked = false;
+  try { screen.orientation?.unlock?.(); } catch {}
+}
+
+function syncFullscreenButton() {
+  fullscreenButton?.toggleAttribute('data-pressed', Boolean(document.fullscreenElement));
+}
 
 async function enterCapture() {
   try {
@@ -2288,112 +2289,40 @@ async function enterCapture() {
   }
 }
 
-function mobileViewportHeight() {
-  return keyBar ? keyBar.pageHeight() : innerHeight;
-}
-
-function applyMobileLandscape(on) {
-  const root = document.documentElement;
-  const wasRotated = root.hasAttribute('data-landscape');
-  const vh = mobileViewportHeight();
-  if (on) {
-    root.setAttribute('data-landscape', '');
-    root.style.setProperty('--land-w', `${vh}px`);
-    root.style.setProperty('--land-h', `${innerWidth}px`);
-    root.style.setProperty('--toolbar-h', `${document.getElementById('toolbar')?.offsetHeight || 50}px`);
-  } else {
-    root.removeAttribute('data-landscape');
-    root.style.removeProperty('--land-w');
-    root.style.removeProperty('--land-h');
-    root.style.removeProperty('--toolbar-h');
-  }
-  if (wasRotated !== on) {
-    keyBar?.refresh();
-    input.resetZoom();
-    input.refreshCursor();
-    cursor.refresh();
-    ui.setResolution(resolutionMode);
-    scheduleFitTurn();
-    scheduleAppResize();
-    queueViewport(true);
-  }
-}
-
-function unlockOrientation() {
-  if (!orientationLocked) return;
-  orientationLocked = false;
-  try { screen.orientation?.unlock?.(); } catch {}
-}
-
-function syncMobileLandscape() {
-  const active = mobileFullscreenWanted;
-  fullscreenButton.toggleAttribute('data-pressed', active);
-  if (active && enteringMobileFullscreenGen === mobileFullscreenGen) return;
-  applyMobileLandscape(active && !orientationLocked && mobileViewportHeight() > innerWidth);
-}
-
-async function exitMobileFullscreen(exitNative = true) {
-  leavingOnPurpose = true;
-  captureWanted = false;
-  storage((s) => s.setItem(CAPTURE_KEY, '0'));
-  mobileFullscreenGen++;
-  mobileFullscreenWanted = false;
-  enteringMobileFullscreenGen = 0;
-  nativeFullscreenEntered = false;
-  navigator.keyboard?.unlock?.();
-  unlockOrientation();
-  syncMobileLandscape();
-  if (exitNative && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-}
-
-async function toggleMobileFullscreen() {
-  if (mobileFullscreenWanted || document.fullscreenElement) {
-    await exitMobileFullscreen(true);
+async function toggleFullscreen() {
+  if (document.fullscreenElement || pendingFullscreen) {
+    fullscreenGen++;
+    pendingFullscreen = false;
+    leavingOnPurpose = Boolean(document.fullscreenElement);
+    captureWanted = false;
+    storage((s) => s.setItem(CAPTURE_KEY, '0'));
+    navigator.keyboard?.unlock?.();
+    unlockOrientation();
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+    syncFullscreenButton();
     return;
   }
-  const gen = ++mobileFullscreenGen;
-  mobileFullscreenWanted = true;
-  enteringMobileFullscreenGen = gen;
-  nativeFullscreenEntered = false;
+  if (!document.documentElement.requestFullscreen) return;
+  const gen = ++fullscreenGen;
+  pendingFullscreen = true;
   try {
-    if (document.documentElement.requestFullscreen) {
-      pendingFullscreenRequests++;
-      try {
-        await document.documentElement.requestFullscreen();
-      } catch (e) {
-        log('info', 'fullscreen not granted', { error: String(e?.message ?? e) });
-      } finally {
-        pendingFullscreenRequests--;
+    const ok = await enterCapture();
+    if (gen !== fullscreenGen) {
+      if (document.fullscreenElement) {
+        leavingOnPurpose = true;
+        navigator.keyboard?.unlock?.();
+        await document.exitFullscreen().catch(() => {});
       }
-      if (gen !== mobileFullscreenGen || !mobileFullscreenWanted) {
-        if (!mobileFullscreenWanted && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-        return;
-      }
-      nativeFullscreenEntered = Boolean(document.fullscreenElement);
-      if (nativeFullscreenEntered && canLock) {
-        let keyboardLocked = false;
-        try {
-          await navigator.keyboard?.lock?.();
-          keyboardLocked = true;
-        } catch (e) {
-          log('info', 'keyboard capture not granted', { error: String(e?.message ?? e) });
-        }
-        if (gen !== mobileFullscreenGen || !mobileFullscreenWanted || !document.fullscreenElement) {
-          navigator.keyboard?.unlock?.();
-          if (!mobileFullscreenWanted && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
-          return;
-        }
-        if (keyboardLocked) {
-          captureWanted = true;
-          storage((s) => s.setItem(CAPTURE_KEY, '1'));
-        }
-      }
+      return;
     }
-    if (gen !== mobileFullscreenGen || !mobileFullscreenWanted) return;
-    if (screen.orientation?.lock) {
+    if (ok && canLock) {
+      captureWanted = true;
+      storage((s) => s.setItem(CAPTURE_KEY, '1'));
+    }
+    if (canLockLandscape && document.fullscreenElement) {
       try {
         await screen.orientation.lock('landscape');
-        if (gen !== mobileFullscreenGen || !mobileFullscreenWanted || (nativeFullscreenEntered && !document.fullscreenElement)) {
+        if (gen !== fullscreenGen || !document.fullscreenElement) {
           try { screen.orientation?.unlock?.(); } catch {}
           orientationLocked = false;
           return;
@@ -2403,62 +2332,28 @@ async function toggleMobileFullscreen() {
         orientationLocked = false;
         log('info', 'orientation lock not granted', { error: String(e?.message ?? e) });
       }
-    } else {
-      orientationLocked = false;
     }
   } finally {
-    if (enteringMobileFullscreenGen === gen) enteringMobileFullscreenGen = 0;
-    syncMobileLandscape();
+    if (gen === fullscreenGen) pendingFullscreen = false;
+    syncFullscreenButton();
   }
 }
 
-async function toggleFullscreen() {
-  if (mobile) return toggleMobileFullscreen();
-  if (document.fullscreenElement) {
-    leavingOnPurpose = true;
-    captureWanted = false;
-    storage((s) => s.setItem(CAPTURE_KEY, '0'));
-    navigator.keyboard?.unlock();
-    await document.exitFullscreen().catch(() => {});
-    return;
-  }
-  if (await enterCapture() && canLock) {
-    captureWanted = true;
-    storage((s) => s.setItem(CAPTURE_KEY, '1'));
-  }
-}
-
-if (mobile) {
-  document.addEventListener('fullscreenchange', () => {
-    if (document.fullscreenElement) {
-      if (!mobileFullscreenWanted && pendingFullscreenRequests > 0) return;
-      if (!mobileFullscreenWanted && document.fullscreenElement !== document.documentElement) return;
-      mobileFullscreenWanted = true;
-      nativeFullscreenEntered = true;
-      if (enteringMobileFullscreenGen !== mobileFullscreenGen) syncMobileLandscape();
-      return;
-    }
-    unlockOrientation();
-    if (nativeFullscreenEntered) {
-      mobileFullscreenGen++;
-      mobileFullscreenWanted = false;
-      enteringMobileFullscreenGen = 0;
-      nativeFullscreenEntered = false;
-    }
-    syncMobileLandscape();
-  });
-  addEventListener('resize', syncMobileLandscape);
-  addEventListener('orientationchange', syncMobileLandscape);
-}
-
-if (!mobile && canLock) {
+document.addEventListener('fullscreenchange', () => {
+  syncFullscreenButton();
+  if (document.fullscreenElement) return;
+  fullscreenGen++;
+  pendingFullscreen = false;
+  unlockOrientation();
   // Left fullscreen while on screen without asking here (held Esc): not again this visit.
   // Left by switching apps: the next tap asks again.
-  document.addEventListener('fullscreenchange', () => {
-    if (document.fullscreenElement) return;
+  if (canLock) {
     if (!leavingOnPurpose && document.visibilityState === 'visible') captureWanted = false;
     leavingOnPurpose = false;
-  });
+  }
+});
+
+if (canLock) {
   screens.addEventListener('pointerdown', () => {
     if (captureWanted && !document.fullscreenElement) {
       enterCapture().then((ok) => { if (ok) log('info', 'keyboard capture restored on tap'); });

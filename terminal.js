@@ -2,7 +2,6 @@
 // first time it's opened. Bytes travel base64 over the control stream ({t: 'term', op}).
 
 import { onPress, setPressed } from './ui.js';
-import { isStageRotated, toStagePoint, toStageRect } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -128,9 +127,7 @@ export function createTerminal({ control, log = () => {}, toast = () => {} }) {
   });
   // Size: drag the top edge; full screen from the header button (or a double-click on it).
   const fullButton = $('terminal-full');
-  const stageHeight = () => (isStageRotated() ? innerWidth : innerHeight);
-  const panelRect = () => toStageRect(panel.getBoundingClientRect(), isStageRotated(), innerWidth);
-  const maxHeight = () => stageHeight() - 20;
+  const maxHeight = () => innerHeight - 20;
   function setHeight(px) {
     panel.style.setProperty('--term-height', `${Math.round(Math.max(MIN_HEIGHT, Math.min(px, maxHeight())))}px`);
   }
@@ -157,12 +154,11 @@ export function createTerminal({ control, log = () => {}, toast = () => {} }) {
     grip.setPointerCapture(e.pointerId);
     panel.classList.add('resizing');
     // The panel is anchored at the bottom, so its height is the distance to the pointer.
-    const rect = panelRect();
-    const bottom = rect.top + rect.height;
+    const bottom = panel.getBoundingClientRect().bottom;
     let frame = 0;
-    let y = toStagePoint(e.clientX, e.clientY, isStageRotated(), innerWidth).y;
+    let y = e.clientY;
     const move = (ev) => {
-      y = toStagePoint(ev.clientX, ev.clientY, isStageRotated(), innerWidth).y;
+      y = ev.clientY;
       frame ||= requestAnimationFrame(() => {
         frame = 0;
         setHeight(bottom - y);
@@ -172,7 +168,7 @@ export function createTerminal({ control, log = () => {}, toast = () => {} }) {
       cancelAnimationFrame(frame);
       setHeight(bottom - y);
       panel.classList.remove('resizing');
-      store(HEIGHT_KEY, String(Math.round(panelRect().height)));
+      store(HEIGHT_KEY, String(Math.round(panel.getBoundingClientRect().height)));
       grip.removeEventListener('pointermove', move);
       grip.removeEventListener('pointerup', end);
       grip.removeEventListener('pointercancel', end);
@@ -185,12 +181,12 @@ export function createTerminal({ control, log = () => {}, toast = () => {} }) {
   grip.tabIndex = 0;
   grip.addEventListener('keydown', (e) => {
     const step = e.shiftKey ? 80 : 20;
-    const h = panelRect().height;
+    const h = panel.getBoundingClientRect().height;
     if (e.key === 'ArrowUp') setHeight(h + step);
     else if (e.key === 'ArrowDown') setHeight(h - step);
     else return;
     e.preventDefault();
-    store(HEIGHT_KEY, String(Math.round(panelRect().height)));
+    store(HEIGHT_KEY, String(Math.round(panel.getBoundingClientRect().height)));
   });
 
   // Escape belongs to the shell (vim and friends); the close button ends the panel.
