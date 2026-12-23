@@ -28,6 +28,7 @@ import { createFiles } from './files.js';
 import { createCursor } from './cursor.js';
 import { createKeyBar } from './keybar.js';
 import { createViewerKeys } from './viewer-keys.js';
+import { stageRoot } from './stage.js';
 
 // Shortcuts iPadOS keeps for itself (no web page or app can capture them), sent as one tap.
 const CMD = K.MetaLeft;
@@ -1919,7 +1920,7 @@ function showAppNotice(text) {
       appNotice.querySelector('p').textContent = `Opening ${appInfo?.name ?? 'the app'}…`;
       sendAppSize(true);
     });
-    document.body.append(appNotice);
+    stageRoot().append(appNotice);
   }
   appNotice.querySelector('p').textContent = text;
   appNotice.querySelector('button').textContent = `Open ${appInfo?.name ?? 'the app'}`;
@@ -2299,10 +2300,12 @@ function applyMobileLandscape(on) {
     root.setAttribute('data-landscape', '');
     root.style.setProperty('--land-w', `${vh}px`);
     root.style.setProperty('--land-h', `${innerWidth}px`);
+    root.style.setProperty('--toolbar-h', `${document.getElementById('toolbar')?.offsetHeight || 50}px`);
   } else {
     root.removeAttribute('data-landscape');
     root.style.removeProperty('--land-w');
     root.style.removeProperty('--land-h');
+    root.style.removeProperty('--toolbar-h');
   }
   if (wasRotated !== on) {
     keyBar?.refresh();

@@ -41,8 +41,24 @@
       --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
       --font: "Mona Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
       --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-      --top: max(10px, env(safe-area-inset-top));
-      --right: max(10px, env(safe-area-inset-right));
+      --vw: 100vw;
+      --vh: 100dvh;
+      --inset-top: env(safe-area-inset-top, 0px);
+      --inset-right: env(safe-area-inset-right, 0px);
+      --inset-bottom: env(safe-area-inset-bottom, 0px);
+      --inset-left: env(safe-area-inset-left, 0px);
+      --top: max(10px, var(--inset-top));
+      --right: max(10px, var(--inset-right));
+      --bottom: max(10px, var(--inset-bottom));
+      --left: max(10px, var(--inset-left));
+    }
+    [data-landscape] {
+      --vw: var(--land-w, 100dvh);
+      --vh: var(--land-h, 100dvw);
+      --inset-top: env(safe-area-inset-right, 0px);
+      --inset-right: env(safe-area-inset-bottom, 0px);
+      --inset-bottom: env(safe-area-inset-left, 0px);
+      --inset-left: env(safe-area-inset-top, 0px);
     }
     html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; overscroll-behavior: none; }
     body { font: 14px/1.4 var(--font); color: var(--text); -webkit-user-select: none; user-select: none; -webkit-font-smoothing: antialiased; }
@@ -56,7 +72,6 @@
 
     /* One canvas per streamed display: side by side in landscape, stacked in portrait. */
     .stage-layer { position: fixed; inset: 0; transform-origin: 0 0; }
-    #stage-overlay { pointer-events: none; z-index: 3; }
     #screens {
       position: absolute; inset: 0; display: flex; flex-direction: row; gap: 2px;
       touch-action: none; transform-origin: 0 0; will-change: transform;
@@ -79,17 +94,13 @@
        the screen edges set there: padding, not an offset, so zoom keeps its origin at 0,0. */
     :root { --sa-top: 0px; --sa-right: 0px; --sa-bottom: 0px; --sa-left: 0px; --edge-top: 0px; --edge-bottom: 0px; --edge-sides: 0px; }
     [data-safe-area] {
-      --sa-top: env(safe-area-inset-top, 0px); --sa-right: env(safe-area-inset-right, 0px);
-      --sa-bottom: env(safe-area-inset-bottom, 0px); --sa-left: env(safe-area-inset-left, 0px);
+      --sa-top: var(--inset-top); --sa-right: var(--inset-right);
+      --sa-bottom: var(--inset-bottom); --sa-left: var(--inset-left);
     }
     [data-landscape] .stage-layer {
       inset: auto; top: 0; left: 0;
       width: var(--land-w, 100dvh); height: var(--land-h, 100dvw);
       transform: translateX(var(--land-h, 100dvw)) rotate(90deg);
-    }
-    [data-safe-area][data-landscape] {
-      --sa-top: env(safe-area-inset-right, 0px); --sa-right: env(safe-area-inset-bottom, 0px);
-      --sa-bottom: env(safe-area-inset-left, 0px); --sa-left: env(safe-area-inset-top, 0px);
     }
     #screens {
       box-sizing: border-box;
@@ -103,10 +114,6 @@
         calc(var(--sa-bottom) + var(--edge-bottom)) calc(var(--sa-left) + var(--edge-sides));
       outline: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: -1px;
     }
-    [data-landscape] #edges-frame {
-      inset: calc(var(--sa-left) + var(--edge-sides)) calc(var(--sa-top) + var(--edge-top))
-        calc(var(--sa-right) + var(--edge-sides)) calc(var(--sa-bottom) + var(--edge-bottom));
-    }
     #edges-frame i { position: absolute; width: 28px; height: 28px; border: 0 solid var(--accent); }
     #edges-frame i:nth-child(1) { top: 0; left: 0; border-width: 4px 0 0 4px; }
     #edges-frame i:nth-child(2) { top: 0; right: 0; border-width: 4px 4px 0 0; }
@@ -114,7 +121,7 @@
     #edges-frame i:nth-child(4) { bottom: 0; right: 0; border-width: 0 4px 4px 0; }
     #edges {
       position: fixed; z-index: 21; left: 50%; top: 50%; transform: translate(-50%, -50%);
-      display: grid; gap: 14px; width: min(360px, calc(100vw - 32px)); box-sizing: border-box; padding: 18px;
+      display: grid; gap: 14px; width: min(360px, calc(var(--vw) - 32px)); box-sizing: border-box; padding: 18px;
       border-radius: 20px; background: var(--sheet-bg); color: var(--text); animation: rise 220ms var(--ease-out);
     }
     #edges h2 { margin: 0; font-size: 17px; font-weight: 600; }
@@ -179,7 +186,7 @@
     #annotate { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; touch-action: none; }
     #annotate.drawing { pointer-events: auto; cursor: crosshair; }
     #draw-palette {
-      position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      position: fixed; left: 50%; bottom: max(16px, var(--inset-bottom)); transform: translateX(-50%);
       display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 999px;
     }
     #draw-palette .swatch {
@@ -194,7 +201,7 @@
     #btn-record[data-pressed] { color: var(--bad); }
 
     #hud {
-      position: fixed; top: var(--top); left: max(10px, env(safe-area-inset-left));
+      position: fixed; top: var(--top); left: var(--left);
       display: grid; gap: 1px; padding: 8px 11px; border-radius: var(--radius-sm);
       font: 11.5px/1.45 var(--mono); font-variant-numeric: tabular-nums; color: var(--text-dim);
       pointer-events: none; contain: layout paint;
@@ -208,14 +215,14 @@
       position: fixed; top: var(--top); right: var(--right);
       display: flex; gap: 2px; padding: 4px; border-radius: var(--radius);
       /* Many tools on a phone: wrap onto a second row rather than run off screen. */
-      flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - var(--right) - 10px); box-sizing: border-box;
+      flex-wrap: wrap; justify-content: flex-end; max-width: calc(var(--vw) - var(--right) - 10px); box-sizing: border-box;
       transition: transform 420ms var(--ease-out), opacity 420ms var(--ease-out);
     }
     /* Hidden (from its last button): slid up out of sight. */
     #toolbar.tucked { transform: translateY(calc(-100% - var(--top) - 8px)); opacity: 0; }
     /* Brings it back: a small tab where the toolbar's right end was. */
     #toolbar-show {
-      position: fixed; top: max(6px, env(safe-area-inset-top)); right: var(--right);
+      position: fixed; top: max(6px, var(--inset-top)); right: var(--right);
       display: grid; place-items: center; width: 48px; height: 26px; padding: 0; border: 0; border-radius: 999px;
       color: var(--text-dim); cursor: pointer; animation: rise-down 300ms var(--ease-out);
     }
@@ -430,7 +437,7 @@
     body.app-mode :is(#btn-machines, #btn-displays, #tb-together, #tb-tools, #btn-files, #thumbs, #thumbs-show, #zoom-pill) { display: none !important; }
     #app-notice {
       position: fixed; left: 50%; top: 50%; translate: -50% -50%; z-index: 20;
-      width: min(340px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px; border-radius: var(--radius);
+      width: min(340px, calc(var(--vw) - 32px)); box-sizing: border-box; padding: 20px; border-radius: var(--radius);
       display: grid; gap: 14px; text-align: center; animation: rise 300ms var(--ease-out);
     }
     #app-notice p { margin: 0; font-size: 15px; line-height: 1.4; }
@@ -445,7 +452,7 @@
     [data-slot="alert-dialog-content"]::backdrop { background: rgb(0 0 0 / 0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
     [data-slot="alert-dialog-content"] {
       position: fixed; inset: 0; margin: auto; height: fit-content;
-      width: min(380px, calc(100vw - 32px)); box-sizing: border-box; padding: 20px; border-radius: 18px;
+      width: min(380px, calc(var(--vw) - 32px)); box-sizing: border-box; padding: 20px; border-radius: 18px;
       background: var(--surface-solid); border: 1px solid var(--border); box-shadow: var(--shadow); color: var(--text);
       animation: rise 220ms var(--ease-out);
     }
@@ -489,21 +496,21 @@
 
     /* Phones: the full toolbar is wider than the screen; tighten it, scroll as a last resort. */
     @media (max-width: 440px) {
-      #toolbar { gap: 0; padding: 3px; max-width: calc(100vw - 2 * var(--right)); }
-      #toolbar::-webkit-scrollbar { display: none; }
-      #toolbar button { width: 34px; height: 36px; flex: none; }
-      #toolbar svg { width: 18px; height: 18px; }
+      :root:not([data-landscape]) #toolbar { gap: 0; padding: 3px; max-width: calc(var(--vw) - 2 * var(--right)); }
+      :root:not([data-landscape]) #toolbar::-webkit-scrollbar { display: none; }
+      :root:not([data-landscape]) #toolbar button { width: 34px; height: 36px; flex: none; }
+      :root:not([data-landscape]) #toolbar svg { width: 18px; height: 18px; }
     }
     /* The host's shell, over the lower part of the screen. */
     #terminal {
-      position: fixed; left: max(10px, env(safe-area-inset-left)); right: var(--right); bottom: max(10px, env(safe-area-inset-bottom));
-      height: var(--term-height, min(420px, 55vh)); max-height: calc(100dvh - 20px);
+      position: fixed; left: var(--left); right: var(--right); bottom: var(--bottom);
+      height: var(--term-height, min(420px, calc(var(--vh) * 0.55))); max-height: calc(var(--vh) - 20px);
       display: grid; grid-template-rows: auto 1fr; border-radius: var(--radius); overflow: hidden;
       animation: rise 300ms var(--ease-out);
     }
     #terminal.full {
-      top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
-      right: max(10px, env(safe-area-inset-right)); height: auto; max-height: none;
+      top: var(--top); left: var(--left);
+      right: var(--right); height: auto; max-height: none;
     }
     /* Drag the top edge to resize. */
     #terminal-grip {
@@ -530,8 +537,8 @@
     #terminal-screen { min-height: 0; padding: 6px 4px 4px 10px; background: #071412; -webkit-user-select: text; user-select: text; }
     /* Chats with Claude or Codex on the host: a sheet on the right (the whole width on a phone). */
     #camera {
-      position: fixed; z-index: 24; right: var(--right); bottom: max(10px, env(safe-area-inset-bottom));
-      width: min(320px, calc(100vw - 20px)); margin: 0; border-radius: var(--radius); overflow: hidden; animation: rise 300ms var(--ease-out);
+      position: fixed; z-index: 24; right: var(--right); bottom: var(--bottom);
+      width: min(320px, calc(var(--vw) - 20px)); margin: 0; border-radius: var(--radius); overflow: hidden; animation: rise 300ms var(--ease-out);
     }
     #camera img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #000; }
     #camera button {
@@ -539,13 +546,13 @@
       border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.5); color: #fff; font-size: 16px; line-height: 1; cursor: pointer;
     }
     #chats {
-      position: fixed; z-index: 25; top: calc(var(--top) + 56px); right: var(--right); bottom: max(10px, env(safe-area-inset-bottom));
-      width: min(460px, calc(100vw - 20px)); display: grid; grid-template-rows: auto 1fr auto auto; grid-template-columns: minmax(0, 1fr);
+      position: fixed; z-index: 25; top: calc(var(--top) + 56px); right: var(--right); bottom: var(--bottom);
+      width: min(460px, calc(var(--vw) - 20px)); display: grid; grid-template-rows: auto 1fr auto auto; grid-template-columns: minmax(0, 1fr);
       border-radius: var(--radius); overflow: hidden; animation: rise 300ms var(--ease-out);
       -webkit-user-select: text; user-select: text;
     }
     @media (max-width: 560px) {
-      #chats { left: 0; right: 0; bottom: 0; width: auto; border-radius: 18px 18px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+      :root:not([data-landscape]) #chats { left: 0; right: 0; bottom: 0; width: auto; border-radius: 18px 18px 0 0; padding-bottom: var(--inset-bottom); }
     }
     #chats header {
       display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 14px; border-bottom: 1px solid var(--border);
@@ -763,8 +770,8 @@
     body.pad #thumbs { display: none; }
     #btn-device.hint::before { content: ""; position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
     #btn-chat .dot { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-    #chat-panel { display: grid; gap: 8px; width: min(320px, calc(100vw - 20px)); box-sizing: border-box; }
-    #chat-panel .chat-log { list-style: none; margin: 0; padding: 4px 6px; max-height: 40vh; overflow-y: auto; display: grid; gap: 6px; -webkit-user-select: text; user-select: text; }
+    #chat-panel { display: grid; gap: 8px; width: min(320px, calc(var(--vw) - 20px)); box-sizing: border-box; }
+    #chat-panel .chat-log { list-style: none; margin: 0; padding: 4px 6px; max-height: calc(var(--vh) * 0.4); overflow-y: auto; display: grid; gap: 6px; -webkit-user-select: text; user-select: text; }
     #chat-panel .chat-log li { display: grid; gap: 1px; }
     #chat-panel .chat-log b { font-size: 12px; font-weight: 600; color: var(--text-dim); }
     #chat-panel .chat-log li.mine b { color: var(--accent); }
@@ -775,9 +782,9 @@
     #chat-panel .chat-form button:hover { background: var(--accent); filter: brightness(1.08); }
     /* An agent at work (glass mcp): status top left, its questions below, a marker where it points. */
     #agent-dock {
-      position: fixed; top: var(--top); left: max(10px, env(safe-area-inset-left));
-      display: grid; gap: 8px; justify-items: start; width: min(460px, calc(100vw - 20px));
-      max-height: calc(100dvh - var(--top) - 20px); overflow-y: auto;
+      position: fixed; top: var(--top); left: var(--left);
+      display: grid; gap: 8px; justify-items: start; width: min(460px, calc(var(--vw) - 20px));
+      max-height: calc(var(--vh) - var(--top) - 20px); overflow-y: auto;
       /* Only its cards take touches; the space around them stays the remote screen's. */
       pointer-events: none;
     }
@@ -829,7 +836,7 @@
     .agent-ask.min > :not(.ask-head) { display: none; }
     .agent-ask.min .ask-head { margin: -4px -8px -4px 0; }
     #agent-marker {
-      position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%;
+      position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; z-index: 3;
       border: 2px solid var(--accent); box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35); pointer-events: none;
     }
     #agent-marker.pulse { animation: agent-ping 900ms var(--ease-out) forwards; }
@@ -837,9 +844,9 @@
     #agent-bar button:focus-visible, .agent-ask button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     /* Display previews along the bottom, in the band below the picture when there's room. */
     #thumbs {
-      position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      position: fixed; left: 50%; bottom: var(--bottom); transform: translateX(-50%);
       display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: var(--radius);
-      max-width: calc(100vw - 20px); animation: thumbs-rise 300ms var(--ease-out);
+      max-width: calc(var(--vw) - 20px); animation: thumbs-rise 300ms var(--ease-out);
     }
     @keyframes thumbs-rise { from { opacity: 0; transform: translate(-50%, 10px); } }
     #thumbs-list { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
@@ -869,15 +876,15 @@
     #thumbs-hide:hover, #thumbs-show:hover { color: var(--text); background: var(--surface-hover); }
     #thumbs-hide svg { width: 16px; height: 16px; }
     #thumbs-show {
-      position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+      position: fixed; left: 50%; bottom: var(--bottom); transform: translateX(-50%);
       width: 44px; height: 28px; border-radius: 999px;
     }
     #thumbs-show svg { width: 20px; height: 20px; }
     /* Above the shortcut bar when that's showing too. */
-    body:has(#shortcut-bar:not(.hidden)) :is(#thumbs, #thumbs-show) { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 58px); }
+    body:has(#shortcut-bar:not(.hidden)) :is(#thumbs, #thumbs-show) { bottom: calc(var(--bottom) + 58px); }
     #shortcut-bar {
-      position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-      display: flex; gap: 2px; padding: 4px; border-radius: var(--radius); max-width: calc(100vw - 20px); overflow-x: auto;
+      position: fixed; left: 50%; bottom: var(--bottom); transform: translateX(-50%);
+      display: flex; gap: 2px; padding: 4px; border-radius: var(--radius); max-width: calc(var(--vw) - 20px); overflow-x: auto;
     }
     #shortcut-bar button {
       flex: none; min-width: 44px; height: 38px; padding: 0 10px; border: 0; border-radius: var(--radius-sm);
@@ -899,7 +906,7 @@
     #key-bar .hide { color: var(--text-dim); }
     #key-bar svg { width: 18px; height: 18px; }
     #key-chip {
-      position: fixed; left: 50%; bottom: calc(max(10px, env(safe-area-inset-bottom)) + 58px); transform: translateX(-50%); z-index: 30;
+      position: fixed; left: 50%; bottom: calc(var(--bottom) + 58px); transform: translateX(-50%); z-index: 30;
       display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px;
       color: var(--text); font: 600 14px var(--font); cursor: pointer;
     }
@@ -907,18 +914,64 @@
     #auth .sso { display: block; padding: 11px; border-radius: var(--radius-sm); border: 1px solid var(--border); color: var(--text); text-align: center; text-decoration: none; font-weight: 600; }
     #auth .sso:hover { background: var(--surface-hover); }
     #auth .ldap { display: grid; gap: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
+    /* Top-layer overlays (popover="manual") sit outside #stage; rotate them to match CSS landscape. */
+    [data-landscape] :is(.panel, #card-content)[popover] {
+      position-anchor: none !important;
+      position-try-fallbacks: none !important;
+      inset: auto !important;
+      top: calc(var(--land-w, 100dvh) - var(--right)) !important;
+      right: calc(var(--top) + var(--toolbar-h, 50px) + 8px) !important;
+      margin: 0 !important;
+      translate: none !important;
+      transform-origin: 100% 0 !important;
+      transform: rotate(90deg) !important;
+      max-width: min(400px, calc(var(--vw) - var(--left) - var(--right))) !important;
+      max-height: calc(var(--vh) - var(--top) - var(--toolbar-h, 50px) - var(--bottom) - 18px) !important;
+      animation: none !important;
+    }
+    [data-landscape] #card-content[popover] {
+      width: min(400px, calc(var(--vw) - var(--left) - var(--right))) !important;
+    }
+    [data-landscape] .panel[popover] {
+      max-width: min(320px, calc(var(--vw) - var(--left) - var(--right))) !important;
+    }
+    [data-landscape] #toasts {
+      inset: auto !important;
+      left: max(16px, var(--inset-bottom)) !important;
+      top: calc(var(--land-w, 100dvh) / 2) !important;
+      width: min(440px, calc(var(--vw) - 32px)) !important;
+      margin: 0 !important;
+      translate: none !important;
+      transform-origin: 50% 100% !important;
+      transform: translate(-50%, -100%) rotate(90deg) !important;
+    }
+    [data-landscape] #files,
+    [data-landscape] [data-slot="alert-dialog-content"] {
+      inset: auto !important;
+      left: calc(var(--land-h, 100dvw) / 2) !important;
+      top: calc(var(--land-w, 100dvh) / 2) !important;
+      margin: 0 !important;
+      translate: none !important;
+      transform-origin: 50% 50% !important;
+      transform: translate(-50%, -50%) rotate(90deg) !important;
+      animation: none !important;
+    }
+    [data-landscape] #files {
+      width: min(620px, calc(var(--vw) - 20px)) !important;
+      height: min(calc(var(--vh) - 24px), 640px) !important;
+      border-radius: 18px !important;
+      padding-bottom: 0 !important;
+    }
   </style>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo-claude" viewBox="0 0 24 24"><path fill="#D97757" d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></symbol><symbol id="logo-codex" viewBox="0 0 24 24"><path fill="currentColor" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></symbol></svg>
-  <div id="stage" class="stage-layer"><div id="screens"></div></div>
-  <div id="stage-overlay" class="stage-layer">
+  <div id="stage" class="stage-layer">
+    <div id="screens"></div>
     <div id="remote-cursor" class="hidden" aria-hidden="true"></div>
     <div id="tp-cursor" class="hidden" aria-hidden="true"><svg viewBox="0 0 16 24"><path d="M1 1v19l5-5 3.5 7.5 3-1.4L9 13.6h7z" fill="#000" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
     <div id="agent-marker" class="hidden" aria-hidden="true"></div>
-  </div>
-  <textarea id="keys" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Keyboard input"></textarea>
-  <div id="hud" class="glass hidden" aria-hidden="true"></div>
+    <div id="hud" class="glass hidden" aria-hidden="true"></div>
   <div id="status" data-state="connecting" role="status" aria-live="polite">
     <div class="card glass">
       <div id="status-title">Connecting</div>
@@ -1043,14 +1096,6 @@
     </div>
   </nav>
   <ui-button><button id="toolbar-show" class="glass hidden" type="button" title="Show toolbar" aria-label="Show toolbar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button></ui-button>
-
-  <ui-menu id="group-menu" modal="false"><ui-menu-content id="group-panel" class="panel glass" aria-label="Toolbar group" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
-  <ui-menu id="machines-menu" modal="false"><ui-menu-content id="machines-panel" class="panel glass" aria-label="Machines" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
-  <ui-menu id="displays-menu" modal="false"><ui-menu-content id="displays-panel" class="panel glass" aria-label="Displays" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
-  <ui-menu id="shortcuts-menu" modal="false"><ui-menu-content id="shortcuts-panel" class="panel glass" aria-label="Mac shortcuts" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
-  <ui-menu id="more-menu" modal="false"><ui-menu-content id="more-panel" class="panel glass" aria-label="Computer" data-sheet-title="More" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
-  <ui-menu id="ports-menu" modal="false"><ui-menu-content id="ports-panel" class="panel glass" aria-label="Forwarded ports" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
-  <ui-menu id="device-menu" modal="false"><ui-menu-content id="device-panel" class="panel glass" aria-label="Notifications" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
   <section id="terminal" class="glass hidden" aria-label="Terminal">
     <div id="terminal-grip" role="separator" aria-orientation="horizontal" aria-label="Resize terminal" title="Drag to resize"></div>
     <header><span>Terminal</span><ui-toggle><button id="terminal-full" type="button">Full screen</button></ui-toggle><ui-button><button id="terminal-end" type="button">End shell</button></ui-button><ui-button><button id="terminal-close" type="button">Hide</button></ui-button></header>
@@ -1101,6 +1146,33 @@
   </nav>
   <ui-button><button id="thumbs-show" class="glass hidden" type="button" title="Show display previews" aria-label="Show display previews"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="6" height="10" rx="1"/><rect x="9" y="7" width="6" height="10" rx="1"/><rect x="16" y="7" width="6" height="10" rx="1"/></svg></button></ui-button>
   <div id="zoom-pill" class="glass hidden"><span id="zoom-level">1×</span><ui-button><button id="zoom-reset" type="button">Reset</button></ui-button></div>
+  <div id="auth" class="hidden">
+    <form class="glass" novalidate>
+      <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      <h1>Sign in to this computer</h1>
+      <p>This device isn't on the same Tailscale account as this computer. Ask its owner to run <code>glass link</code> on it and send you the link, or to give you the token from <code>glass token</code>.</p>
+      <p id="auth-error" class="error hidden" role="alert">That token didn't work. Check it and try again.</p>
+      <ui-input><input name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access token" aria-label="Access token" required></ui-input>
+      <ui-button><button type="submit">Connect</button></ui-button>
+      <a id="sso" class="sso hidden" href="sso/start">Sign in with your organization</a>
+      <div id="ldap" class="ldap hidden">
+        <p>Or sign in with your directory account.</p>
+        <ui-input><input name="ldap-user" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Username" aria-label="Directory username"></ui-input>
+        <ui-input><input name="ldap-password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Directory password"></ui-input>
+        <p id="ldap-error" class="error hidden" role="alert"></p>
+        <ui-button><button type="button" id="ldap-submit">Sign in</button></ui-button>
+      </div>
+    </form>
+  </div>
+  </div>
+  <textarea id="keys" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Keyboard input"></textarea>
+  <ui-menu id="group-menu" modal="false"><ui-menu-content id="group-panel" class="panel glass" aria-label="Toolbar group" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
+  <ui-menu id="machines-menu" modal="false"><ui-menu-content id="machines-panel" class="panel glass" aria-label="Machines" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
+  <ui-menu id="displays-menu" modal="false"><ui-menu-content id="displays-panel" class="panel glass" aria-label="Displays" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
+  <ui-menu id="shortcuts-menu" modal="false"><ui-menu-content id="shortcuts-panel" class="panel glass" aria-label="Mac shortcuts" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
+  <ui-menu id="more-menu" modal="false"><ui-menu-content id="more-panel" class="panel glass" aria-label="Computer" data-sheet-title="More" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
+  <ui-menu id="ports-menu" modal="false"><ui-menu-content id="ports-panel" class="panel glass" aria-label="Forwarded ports" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
+  <ui-menu id="device-menu" modal="false"><ui-menu-content id="device-panel" class="panel glass" aria-label="Notifications" anchor="#toolbar" side="bottom" align="end" side-offset="8" collision-padding="10" hidden></ui-menu-content></ui-menu>
   <ui-toast-region id="toasts" side="bottom" align="center" max-visible="5" expanded aria-label="Notifications">
     <template>
       <ui-toast class="toast glass">
@@ -1128,26 +1200,6 @@
   </ui-popover>
   <ui-overlay-host></ui-overlay-host>
   <input id="file-input" type="file" multiple class="hidden">
-
-  <div id="auth" class="hidden">
-    <form class="glass" novalidate>
-      <svg class="mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-      <h1>Sign in to this computer</h1>
-      <p>This device isn't on the same Tailscale account as this computer. Ask its owner to run <code>glass link</code> on it and send you the link, or to give you the token from <code>glass token</code>.</p>
-      <p id="auth-error" class="error hidden" role="alert">That token didn't work. Check it and try again.</p>
-      <ui-input><input name="token" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access token" aria-label="Access token" required></ui-input>
-      <ui-button><button type="submit">Connect</button></ui-button>
-      <a id="sso" class="sso hidden" href="sso/start">Sign in with your organization</a>
-      <div id="ldap" class="ldap hidden">
-        <p>Or sign in with your directory account.</p>
-        <ui-input><input name="ldap-user" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="Username" aria-label="Directory username"></ui-input>
-        <ui-input><input name="ldap-password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Directory password"></ui-input>
-        <p id="ldap-error" class="error hidden" role="alert"></p>
-        <ui-button><button type="button" id="ldap-submit">Sign in</button></ui-button>
-      </div>
-    </form>
-  </div>
-
   <script type="module" src="main.js"></script>
 </body>
 </html>

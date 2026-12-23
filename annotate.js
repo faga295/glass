@@ -8,7 +8,7 @@
 
 import './vendor/ui-sdk/web/toolbar.js';
 import './vendor/ui-sdk/web/toggle.js';
-import { isStageRotated, toStagePoint, toStageRect } from './stage.js';
+import { isStageRotated, stageRoot, toStagePoint, toStageRect } from './stage.js';
 
 export const COLORS = ['#ff453a', '#ffd60a', '#32d74b', '#0a84ff', '#ffffff'];
 const LINE_WIDTH = 4;
@@ -65,7 +65,7 @@ export function createAnnotator({ screens, send }) {
     }),
     action('Done', () => setEnabled(false)),
   );
-  document.body.append(palette);
+  stageRoot().append(palette);
 
   let enabled = false;
   let session = 0;

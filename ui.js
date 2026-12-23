@@ -3,6 +3,7 @@
 import { CUSTOM_KEY, comboFromEvent, parseCustom, serializeCustom } from './shortcuts.js';
 import { VIEWER_ACTIONS } from './viewer-keys.js';
 import { droppedFiles } from './device.js';
+import { isStageRotated, stageRoot } from './stage.js';
 import './vendor/ui-sdk/web/menu.js';
 import './vendor/ui-sdk/web/toggle.js';
 import './vendor/ui-sdk/web/toolbar.js';
@@ -119,8 +120,8 @@ function fillMenu(panel, items) {
 
 // A phone or tablet gets these menus as switches and buttons, made from the menu's items.
 const SHEET_MENUS = ['machines', 'displays', 'shortcuts', 'ports', 'more', 'device'];
-const phone = () => matchMedia('(pointer: coarse) and (max-width: 700px)').matches;
-const tablet = () => matchMedia('(pointer: coarse) and (min-width: 701px)').matches;
+const phone = () => !isStageRotated() && matchMedia('(pointer: coarse) and (max-width: 700px)').matches;
+const tablet = () => matchMedia('(pointer: coarse)').matches && (isStageRotated() || matchMedia('(min-width: 701px)').matches);
 
 const CHECK = '<svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7"/></svg>';
 
@@ -534,7 +535,7 @@ export function createUI({ onOpenMachines, onSelectMachine, onWakeMachine = () =
   bar.id = 'shortcut-bar';
   bar.className = 'glass hidden';
   bar.setAttribute('aria-label', 'Shortcut bar');
-  document.body.append(bar);
+  stageRoot().append(bar);
   const barItem = toggleItem('Shortcut bar', 'buttons along the bottom', barOn, (on) => {
     barOn = on;
     storageSet(BAR_KEY, on ? '1' : '0');

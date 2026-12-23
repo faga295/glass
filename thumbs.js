@@ -3,7 +3,7 @@
 // there's room; otherwise it stays tucked behind a small tab (and opens over the picture).
 // Hiding it is remembered.
 
-import { isStageRotated } from './stage.js';
+import { isStageRotated, toStageRect } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -102,14 +102,14 @@ export function createThumbs({ control, onSelect, names, screens, pictures }) {
   function measure() {
     let gap = Infinity;
     const rotated = isStageRotated();
+    const stageHeight = rotated ? innerWidth : innerHeight;
     // Each shown stream: its element and the picture size it carries.
     for (const { el, w, h } of pictures()) {
-      const r = el.getBoundingClientRect();
+      const r = toStageRect(el.getBoundingClientRect(), rotated, innerWidth);
       if (!r.width || !r.height || !w || !h) continue;
       // object-fit: contain centres the picture in its box.
-      const [pw, ph] = rotated ? [h, w] : [w, h];
-      const shown = Math.min(r.height, (r.width * ph) / pw);
-      gap = Math.min(gap, (r.height - shown) / 2 + (innerHeight - r.bottom));
+      const shown = Math.min(r.height, (r.width * h) / w);
+      gap = Math.min(gap, (r.height - shown) / 2 + (stageHeight - (r.top + r.height)));
     }
     const next = gap !== Infinity && gap >= ROOM_PX;
     if (next !== room) {

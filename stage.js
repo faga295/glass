@@ -4,6 +4,10 @@ export function isStageRotated(root = typeof document !== 'undefined' ? document
   return Boolean(root?.hasAttribute?.('data-landscape'));
 }
 
+export function stageRoot(doc = typeof document !== 'undefined' ? document : undefined) {
+  return doc?.getElementById?.('stage') ?? doc?.body;
+}
+
 export function toStagePoint(clientX, clientY, rotated, viewportWidth) {
   if (rotated) return { x: clientY, y: viewportWidth - clientX };
   return { x: clientX, y: clientY };

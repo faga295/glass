@@ -9,7 +9,7 @@
 
 import './vendor/ui-sdk/web/toolbar.js';
 import './vendor/ui-sdk/web/button.js';
-import { isStageRotated } from './stage.js';
+import { isStageRotated, stageRoot } from './stage.js';
 
 const AUTO_KEY = 'glass.autoKeyboard';
 const REPEAT_DELAY_MS = 400;
@@ -124,7 +124,8 @@ export function createKeyBar({ keySink, screens, sendCombo, K, storage, watch, o
     keySink.focus({ preventScroll: true });
     opened = true;
   });
-  document.body.append(bar, chipWrap);
+  document.body.append(bar);
+  stageRoot().append(chipWrap);
 
   let frame = 0;
   function place() {
